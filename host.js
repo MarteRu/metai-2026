@@ -2,7 +2,9 @@
 let game=store.get('m26:host'),st=null,key='',busy=false,per=2,fails=0,audio=new Audio();
 const app=$('#app');
 const by=id=>st.players.find(p=>p.id===id);
-const tag=p=>esc(p.emoji)+'&ensp;'+esc(p.name);
+const tag=p=>(p.face?photoImg('u:'+p.face,330,'face'):esc(p.emoji)+'&ensp;')+esc(p.name);
+// kad ilgi vardai nelūžtų: didžiausias dydis (vw), telpantis į w vw pločio stulpelį
+const fit=(ps,w,max)=>`style="font-size:${Math.min(max,w/(.8*Math.max(...ps.map(p=>p.name.length+(p.face?0:2))))).toFixed(2)}vw"`;
 const chip=(p,ok,x='')=>`<span class="person ${ok?'ok':''}"><i>${esc(p.emoji)}</i><span>${esc(p.name)}${x}</span></span>`;
 function ask(title,text,yes){return new Promise(r=>{const d=$('#dlg');d.querySelector('h2').textContent=title;d.querySelector('p').textContent=text;$('#yes').textContent=yes;
   let v=false;$('#yes').onclick=()=>{v=true;d.close()};$('#no').onclick=()=>d.close();d.onclose=()=>r(v);d.showModal()})}
@@ -79,7 +81,7 @@ function votes(){
 function reveal(){
   const r=st.round,q=QUESTIONS[r.q],a=by(r.author),vs=r.votes.filter(v=>v.voter!==a.id),hit=vs.filter(v=>v.guess===a.id).length;
   show(`<header><span>${q.short}</span><span>${st.cur+1} iš ${st.total}</span></header>
-    <section class="split ${r.song?.photo?'withphoto':''}"><div>${said()}<br><h1 class="author pop">${tag(a)}</h1><br><p class="ask">${hit?`Atspėjo ${hit} iš ${vs.length}.`:vs.length?'Neatspėjo niekas!':''} Dabar papasakok istoriją!</p><div class="timer"><i></i></div></div><div class="guesses">${groups(a.id)}</div></section>${foot('Toliau')}`,q.color);
+    <section class="split ${r.song?.photo?'withphoto':''}"><div>${said()}<br><h1 class="author pop" ${fit([a],44,r.song?.photo?5:7.4)}>${tag(a)}</h1><br><p class="ask">${hit?`Atspėjo ${hit} iš ${vs.length}.`:vs.length?'Neatspėjo niekas!':''} Dabar papasakok istoriją!</p><div class="timer"><i></i></div></div><div class="guesses">${groups(a.id)}</div></section>${foot('Toliau')}`,q.color);
   $('#next').onclick=()=>act('next');if(!hit&&vs.length)confetti(1500);
 }
 function board(top=99){
@@ -93,7 +95,7 @@ function scores(){
 function finale(){
   const ps=ranked(st.players),win=ps.filter(p=>points(p)===points(ps[0])),aw=awards(ps);
   show(`<header><span>Kieno čia metai?</span><span>Laimingų 2027-ųjų!</span></header>
-    <section class="final"><div><p class="ask">${win.length>1?'Laimėjo':'Vakaro nugalėtojas (-a)'}</p><h1 class="author pop">${win.map(p=>tag(p)).join('<br>')}</h1><br>${board(6)}</div>
+    <section class="final"><div><p class="ask">${win.length>1?'Laimėjo':'Vakaro nugalėtojas (-a)'}</p><h1 class="author pop ${win.length>1?'many':'crown'}" ${fit(win,win.length>1?23:29,win.length>1?3:5)}>${win.map(p=>tag(p)).join('<br>')}</h1><br>${board(5)}</div>
     <div>${aw.map((a,i)=>`<div class="award up" style="background:${QUESTIONS[i+1].color};animation-delay:${.6+i*.5}s">${a.title}<h2>${a.who.slice(0,3).map(p=>tag(p)).join(', ')}${a.who.length>3?' ir kiti':''}</h2>${a.note}</div>`).join('')}</div>
     <div><p class="ask">Mūsų metų dainos</p><br><div class="songs">${st.songs.map(x=>`<a class="song" target="_blank" rel="noopener" href="${esc(spotifyUrl(x.song,x.text))}">${https(x.song?.cover)?`<img class="cover" src="${https(x.song.cover)}" alt="">`:''}<span><b>${esc(x.text)}</b>${esc(by(x.player).name)}</span></a>`).join('')}</div></div></section>
     <footer><span class="muted">Dainą spausk ir atsidarys Spotify.</span><button class="btn line" id="reset">Baigti ir ištrinti duomenis</button></footer>`);

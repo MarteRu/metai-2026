@@ -1,11 +1,11 @@
 'use strict';
 let code=(new URLSearchParams(location.search).get('k')||'').toUpperCase().replace(/[^A-Z]/g,'');
-let me=code?store.get('m26:'+code):null, st=null, key='', editing=true, step=0, fails=0, emoji=EMOJI[Math.random()*EMOJI.length|0], draft=[];
+let me=code?store.get('m26:'+code):null, st=null, key='', editing=true, step=0, fails=0, cam=false, emoji=EMOJI[Math.random()*EMOJI.length|0], draft=[];
 const app=$('#app');
 const ERR={NO_GAME:'Tokio žaidimo nėra. Patikrink kodą.',NAME_TAKEN:'Toks vardas jau yra. Pridėk pavardės raidę.',NO_NAME:'Įrašyk savo vardą.',FULL:'Žaidime jau per daug žmonių.',STARTED:'Žaidimas jau prasidėjo, atsakymų keisti nebegalima.'};
 const errText=e=>ERR[e.message]||'Nepavyko. Patikrink internetą ir bandyk dar kartą.';
 const paint=c=>{document.body.style.setProperty('--bg',c||'var(--plum)');document.body.classList.toggle('lit',!!c)};
-const show=(html,color)=>{paint(color);app.innerHTML=burst()+html;scrollTo(0,0)};
+const show=(html,color)=>{stopCam();paint(color);app.innerHTML=burst()+html;scrollTo(0,0)};
 const showErr=t=>{const e=$('#err');if(e){e.textContent=t;e.hidden=false}};
 const saveDraft=()=>store.set('m26:d:'+code,draft);
 function loadDraft(){draft=store.get('m26:d:'+code)||[];QUESTIONS.forEach((_,i)=>draft[i]=draft[i]||{text:'',song:null})}
@@ -19,10 +19,14 @@ function joinView(){
   app.querySelectorAll('.emojis button').forEach(b=>b.onclick=()=>{emoji=b.textContent;app.querySelectorAll('.emojis button').forEach(x=>x.setAttribute('aria-pressed',x===b))});
   $('#f').onsubmit=async e=>{e.preventDefault();const b=$('#f .btn');b.disabled=true;
     try{const c=(code||$('#code').value).toUpperCase().trim();me=await rpc('join_game',{p_code:c,p_name:$('#name').value,p_emoji:emoji});
-      code=me.code;store.set('m26:'+code,me);history.replaceState(null,'','?k='+code);loadDraft();step=0;editing=true;key='';await poll()}
+      code=me.code;store.set('m26:'+code,me);history.replaceState(null,'','?k='+code);loadDraft();step=0;editing=true;cam=true;key='';await poll()}
     catch(x){me=null;showErr(errText(x));b.disabled=false}};
 }
 
+function selfieView(){
+  show('<div id="sf" class="sf"></div>');
+  selfie($('#sf'),Math.max(0,st.players.findIndex(p=>p.id===st.me))%PLAIN,async data=>{if(data)await rpc('set_face',{p_token:me.token,p_data:data});cam=false;key='';if(editing)render();else await poll()});
+}
 const songCard=(s,tag='button',extra='')=>`<${tag} class="song" ${extra}>${https(s.cover)?`<img class="cover" src="${https(s.cover)}" alt="">`:''}<span><b>${esc(s.title)}</b>${esc(s.artist)}</span></${tag}>`;
 function stepView(){
   const q=QUESTIONS[step],d=draft[step],last=step===QUESTIONS.length-1;
@@ -121,9 +125,11 @@ const center=(h,c)=>show(`<div class="center up">${h}</div>`,c);
 function render(){
   const s=st.status,p=meP(),r=st.round,col=r&&QUESTIONS[r.q].color;
   if(s==='collect'){
+    if(cam)return selfieView();
     if(editing)return stepView();
     const ok=st.players.filter(x=>x.done).length;
-    center(`<div class="huge">${esc(p.emoji)}</div><h1>Priimta, ${esc(p.name)}!</h1><p>Atsakė ${ok} iš ${st.players.length}. Žaidimas prasidės, kai visi bus pasiruošę. Laikyk telefoną po ranka.</p><button class="btn line" id="edit">Keisti atsakymus</button>`);
+    center(`<div class="huge">${esc(p.emoji)}</div><h1>Priimta, ${esc(p.name)}!</h1><p>Atsakė ${ok} iš ${st.players.length}. Žaidimas prasidės, kai visi bus pasiruošę. Laikyk telefoną po ranka.</p><button class="btn line" id="edit">Keisti atsakymus</button><button class="btn line" id="face">${p.hasface?'Perfotografuoti selfį':'Pridėti selfį'}</button>`);
+    $('#face').onclick=()=>{cam=true;selfieView()};
     $('#edit').onclick=()=>{editing=true;step=0;stepView()};return}
   if(s==='guess'){
     const opts=st.players.filter(x=>x.done&&x.id!==st.me);
@@ -157,7 +163,7 @@ async function poll(){
     if(s.status==='gone'||!s.me){store.del('m26:'+code);me=null;st=null;if(s.status==='gone'){code='';history.replaceState(null,'',location.pathname)}return joinView()}
     if(!st&&s.players.find(p=>p.id===s.me).done)editing=false;
     st=s;const c=s.status==='collect';
-    const k=JSON.stringify(c?(editing?'edit':[s.players.length,s.players.filter(p=>p.done).length]):[s.status,s.cur,s.round?.myVote]);
+    const k=JSON.stringify(c?(cam?'cam':editing?'edit':[s.players.length,s.players.filter(p=>p.done).length]):[s.status,s.cur,s.round?.myVote]);
     if(k!==key){key=k;render()}
   }catch{if(++fails>2)$('#net').hidden=false}
 }

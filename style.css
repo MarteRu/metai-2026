@@ -103,3 +103,24 @@ dialog{border:0;border-radius:26px;padding:28px;max-width:440px;background:#fff;
 .grid button{padding:0;aspect-ratio:4/3;border-radius:16px;overflow:hidden;background:#17091c1f}.grid img{display:block;width:100%;height:100%;object-fit:cover}
 .tv .stage .cover.photo{width:auto;height:auto;max-width:56vw;max-height:66vh;min-height:30vh}
 .tv .shot{width:auto;max-width:100%;max-height:26vh}.tv .withphoto .shot{max-height:30vh;margin-bottom:1.5vh}.withphoto .author{font-size:clamp(40px,5vw,100px)}.withphoto br{display:none}.withphoto .author{margin:1.5vh 0}
+
+/* Selfiai */
+.sf{display:flex;flex-direction:column;gap:16px;flex:1}
+.mirror{position:relative;width:min(100%,50dvh);aspect-ratio:1;margin:0 auto;border-radius:28px;overflow:hidden;background:#ffffff14}
+.mirror canvas{display:block;width:100%;height:100%}
+.oval{position:absolute;inset:9% 19%;border:4px dashed #fff;border-radius:50%;opacity:.75;pointer-events:none}
+.count{position:absolute;inset:0;display:grid;place-items:center;font:700 150px/1 Unbounded,sans-serif;color:var(--lime);text-shadow:0 4px 24px #17091c;pointer-events:none}
+.ask-cam{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;background:#2c1d33}
+.face{width:1.7em;height:1.7em;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:.5em;background:#0002}
+.score .face{margin:-.25em .5em -.25em -.35em}
+.author .face{display:block;width:min(36vh,24vw);height:min(36vh,24vw);margin:0 0 2vh;border:.8vh solid #fff}
+.withphoto .author .face{width:20vh;height:20vh}.final .author .face{width:18vh;height:18vh;margin-bottom:1vh}
+.final .many .face{display:inline-block;width:1.6em;height:1.6em;border-width:3px;margin:0 .3em 0 0}
+.crown{position:relative}.crown:has(.face)::before{content:"👑";position:absolute;left:4.6vh;top:-5vh;font-size:8vh;line-height:1;transform:rotate(-8deg)}
+.final .crown:has(.face){margin-top:5vh}.final .score{font-size:1em}
+.split .guesses{grid-template-columns:repeat(auto-fit,minmax(min(100%,13em),1fr));gap:.6em}
+.split .guess{padding:.6em .8em}.split .guess h2{font-size:1.1em;margin-bottom:.4em}.split .guess .people{font-size:.75em;gap:.4em}
+.split .ask{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.split .author .face{width:min(30vh,24vw);height:min(30vh,24vw)}
+.split.withphoto .author .face{width:15vh;height:15vh;margin-bottom:1vh}.tv .split.withphoto .shot{max-height:25vh}
+.split.withphoto .ask{-webkit-line-clamp:2}.split.withphoto .timer{margin-top:1.5vh}
