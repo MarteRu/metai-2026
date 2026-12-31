@@ -2,13 +2,15 @@
 let game=store.get('m26:host'),st=null,key='',busy=false,per=2,fails=0,audio=new Audio();
 const app=$('#app');
 const by=id=>st.players.find(p=>p.id===id);
-const tag=p=>(p.face?photoImg('u:'+p.face,330,'face'):esc(p.emoji)+'&ensp;')+esc(p.name);
+// mažas veidelis rodomas tik tada, kai žmogaus selfis jau buvo iššokęs (arba finale)
+const seenKey=()=>'m26:seen:'+game?.code, seen=id=>st.status==='finale'||(store.get(seenKey())||[]).includes(id);
+const tag=p=>(p.face&&seen(p.id)?photoImg('u:'+p.face,330,'face'):esc(p.emoji)+'&ensp;')+esc(p.name);
 // kad ilgi vardai nelūžtų: didžiausias dydis (vw), telpantis į w vw pločio stulpelį
 const fit=(ps,w,max)=>`style="font-size:${Math.min(max,w/(.8*Math.max(...ps.map(p=>p.name.length+(p.face?0:2))))).toFixed(2)}vw"`;
 const chip=(p,ok,x='')=>`<span class="person ${ok?'ok':''}"><i>${esc(p.emoji)}</i><span>${esc(p.name)}${x}</span></span>`;
 function ask(title,text,yes){return new Promise(r=>{const d=$('#dlg');d.querySelector('h2').textContent=title;d.querySelector('p').textContent=text;$('#yes').textContent=yes;
   let v=false;$('#yes').onclick=()=>{v=true;d.close()};$('#no').onclick=()=>d.close();d.onclose=()=>r(v);d.showModal()})}
-function show(html,color){document.querySelectorAll('.confetti').forEach(c=>c.remove());document.body.style.setProperty('--bg',color||'var(--plum)');document.body.classList.toggle('lit',!!color);app.className='';app.innerHTML=burst()+html}
+function show(html,color){document.querySelectorAll('.confetti,.boo').forEach(c=>c.remove());document.body.style.setProperty('--bg',color||'var(--plum)');document.body.classList.toggle('lit',!!color);app.className='';app.innerHTML=burst()+html}
 
 function startView(){
   show('<h1>Kieno čia metai?</h1><p class="ask">Vakarėlio žaidimas apie mūsų 2026-uosius</p><button class="btn" id="new">Sukurti žaidimą</button>');app.className='start';
@@ -22,7 +24,7 @@ async function act(action,arg=null){
 }
 async function reset(){
   if(await ask('Baigti ir ištrinti žaidimą?','Visi atsakymai, spėjimai ir taškai bus ištrinti visam laikui. To atšaukti nebus galima.','Ištrinti')){
-    await act('delete');store.del('m26:host');game=null;st=null;key='';audio.pause();startView()}
+    await act('delete');store.del(seenKey());store.del('m26:host');game=null;st=null;key='';audio.pause();startView()}
 }
 const foot=(label,extra='<span></span>')=>`<footer>${extra}<button class="btn" id="next">${label}</button></footer>`;
 
@@ -78,11 +80,39 @@ function votes(){
   show(`<header><span>${q.short}</span><span>${st.cur+1} iš ${st.total}</span></header><section style="display:grid;align-content:center;gap:3vh">${said()}<h1 style="font-size:clamp(32px,4vw,80px)">Jūs manote, kad tai…</h1><div class="guesses">${groups()}</div></section>${foot('Kas autorius?')}`,q.color);
   $('#next').onclick=()=>act('next');
 }
+// Selfis iššoka per visą ekraną, pakybo ir nukrenta į savo vietą prie autoriaus vardo
+async function boo(id,landed){
+  const spot=$('.author .face'),bar=$('.timer i');
+  if(!spot||matchMedia('(prefers-reduced-motion:reduce)').matches)return landed();
+  const box=document.createElement('div');box.className='boo';box.innerHTML='<div class="veil"></div><img alt="">';document.body.append(box);
+  spot.style.visibility='hidden';bar.style.animationPlayState='paused';
+  const end=()=>{spot.style.visibility='';bar.style.animationPlayState='';box.remove()};
+  try{
+    const img=box.querySelector('img'),d=await Promise.race([loadOwn(id),new Promise((_,no)=>setTimeout(no,4000))]);
+    if(!/^data:image\/jpeg;base64,/.test(d||''))throw 0;
+    img.src=d;await img.decode();
+    await img.animate([{transform:'scale(0) rotate(-25deg)'},{transform:'scale(1.12) rotate(5deg)',offset:.45},{transform:'scale(.95) rotate(-3deg)',offset:.65},{transform:'scale(1.03) rotate(1deg)',offset:.82},{transform:'none'}],{duration:850,easing:'ease-out',fill:'both'}).finished;
+    await img.animate([{transform:'none'},{transform:'scale(1.05) rotate(2deg)'},{transform:'none'}],{duration:2000,easing:'ease-in-out'}).finished;
+    if(!box.isConnected)return;
+    const f=img.getBoundingClientRect(),t=spot.getBoundingClientRect(),k=t.width/f.width,x=t.left+t.width/2-f.left-f.width/2,y=t.top+t.height/2-f.top-f.height/2;
+    box.querySelector('.veil').animate([{opacity:1},{opacity:0}],{duration:450,fill:'both'});
+    await img.animate([
+      {transform:'none',borderRadius:'12%',easing:'cubic-bezier(.5,0,.8,.4)'},
+      {transform:`translate(${x}px,${y}px) scale(${k})`,borderRadius:'50%',offset:.6,easing:'ease-out'},
+      {transform:`translate(${x}px,${y-t.height*.22}px) scale(${k})`,borderRadius:'50%',offset:.76,easing:'ease-in'},
+      {transform:`translate(${x}px,${y}px) scale(${k})`,borderRadius:'50%'}],{duration:950,fill:'both'}).finished;
+  }catch{}
+  if(!box.isConnected)return;
+  end();landed();
+}
 function reveal(){
-  const r=st.round,q=QUESTIONS[r.q],a=by(r.author),vs=r.votes.filter(v=>v.voter!==a.id),hit=vs.filter(v=>v.guess===a.id).length;
+  const r=st.round,q=QUESTIONS[r.q],a=by(r.author);if(a.face&&!seen(a.id))store.set(seenKey(),[...(store.get(seenKey())||[]),a.id]);
+  const vs=r.votes.filter(v=>v.voter!==a.id),hit=vs.filter(v=>v.guess===a.id).length;
   show(`<header><span>${q.short}</span><span>${st.cur+1} iš ${st.total}</span></header>
     <section class="split ${r.song?.photo?'withphoto':''}"><div>${said()}<br><h1 class="author pop" ${fit([a],44,r.song?.photo?5:7.4)}>${tag(a)}</h1><br><p class="ask">${hit?`Atspėjo ${hit} iš ${vs.length}.`:vs.length?'Neatspėjo niekas!':''} Dabar papasakok istoriją!</p><div class="timer"><i></i></div></div><div class="guesses">${groups(a.id)}</div></section>${foot('Toliau')}`,q.color);
-  $('#next').onclick=()=>act('next');if(!hit&&vs.length)confetti(1500);
+  $('#next').onclick=()=>act('next');
+  const party=()=>{if(!hit&&vs.length)confetti(1500)};
+  if(a.face)boo(a.face,party);else party();
 }
 function board(top=99){
   const ps=ranked(st.players).slice(0,top),max=Math.max(1,points(ps[0])),rows=ps.length>8?Math.ceil(ps.length/2):ps.length;
@@ -110,7 +140,7 @@ async function poll(){
     if(s.status==='gone'){store.del('m26:host');game=null;st=null;return startView()}
     st=s;const k=s.status+s.cur;
     if(k!==key){key=k;audio.pause();VIEWS[s.status]()}
-    if(s.status==='collect')lobbyPatch();if(s.status==='guess')guessPatch();
+    if(s.status==='collect')lobbyPatch();if(s.status==='guess'){guessPatch();s.players.forEach(p=>{if(p.face)loadOwn(p.face).catch(()=>own.delete(p.face))})}
   }catch(e){console.error(e);if(++fails>2)$('#net').hidden=false}
 }
 addEventListener('keydown',e=>{if((e.key===' '||e.key==='ArrowRight')&&!e.repeat&&!$('#dlg').open&&!e.target.closest('button,a')&&st&&st.status!=='collect'){e.preventDefault();$('#next')?.click()}});

@@ -53,11 +53,11 @@ function photoUrl(p,w){
   const n=encodeURIComponent(m[2]).replace(/'/g,'%27');return `https://upload.wikimedia.org/wikipedia/commons/thumb/${m[1]}/${n}/${w}px-${n}`;
 }
 const ownId=p=>/^u:([0-9a-f-]{36})$/.exec(p||'')?.[1],own=new Map();
+function loadOwn(id){if(!own.has(id))own.set(id,rpc('get_photo',{p_id:id}).catch(()=>rpc('get_photo',{p_id:id})));return own.get(id)}
 async function fillOwn(){
   for(const i of document.querySelectorAll('img[data-u]')){
     const id=i.dataset.u;i.removeAttribute('data-u');
-    if(!own.has(id))own.set(id,rpc('get_photo',{p_id:id}).catch(()=>rpc('get_photo',{p_id:id})));
-    own.get(id).then(d=>{if(/^data:image\/jpeg;base64,/.test(d||''))i.src=d}).catch(()=>own.delete(id));
+    loadOwn(id).then(d=>{if(/^data:image\/jpeg;base64,/.test(d||''))i.src=d}).catch(()=>own.delete(id));
   }
 }
 const photoSrc=p=>{const m=/^w:.{4}\/(.+)$/.exec(p||'');return m?'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(m[1]):'https://picsum.photos/'};

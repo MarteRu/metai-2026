@@ -124,3 +124,7 @@ dialog{border:0;border-radius:26px;padding:28px;max-width:440px;background:#fff;
 .split .author .face{width:min(30vh,24vw);height:min(30vh,24vw)}
 .split.withphoto .author .face{width:15vh;height:15vh;margin-bottom:1vh}.tv .split.withphoto .shot{max-height:25vh}
 .split.withphoto .ask{-webkit-line-clamp:2}.split.withphoto .timer{margin-top:1.5vh}
+
+.boo{position:fixed;inset:0;z-index:8;display:grid;place-items:center;overflow:hidden;pointer-events:none}
+.boo .veil{position:absolute;inset:0;background:var(--plum)}
+.boo img{position:relative;width:min(94vh,94vw);height:min(94vh,94vw);object-fit:cover;border-radius:12%;border:1.2vh solid #fff;transform:scale(0)}
