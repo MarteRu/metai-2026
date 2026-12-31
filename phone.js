@@ -28,11 +28,11 @@ function stepView(){
   const q=QUESTIONS[step],d=draft[step],last=step===QUESTIONS.length-1;
   show(`<div class="steps" aria-label="Klausimas ${step+1} iš ${QUESTIONS.length}">${QUESTIONS.map((_,i)=>`<i class="${i<=step?'on':''}"></i>`).join('')}</div>
     <h1 class="up">${q.text}</h1>
-    ${q.song?`<div id="pick" class="list"></div>`:`<textarea class="field" id="t" maxlength="280" aria-label="Tavo atsakymas" placeholder="${q.hint}">${esc(d.text)}</textarea>`}
+    ${q.song||q.photo?`<div id="pick" class="list"></div>`:`<textarea class="field" id="t" maxlength="280" aria-label="Tavo atsakymas" placeholder="${q.hint}">${esc(d.text)}</textarea>`}
     <p class="err" id="err" role="alert" hidden></p>
     <div class="foot">${step?'<button class="btn line" id="back">Atgal</button>':''}<button class="btn" id="next"></button></div>`,q.color);
   const label=()=>$('#next').textContent=last?'Pateikti':(draft[step].text.trim()?'Toliau':'Praleisti');
-  if(q.song)songPicker(label);else $('#t').oninput=e=>{d.text=e.target.value;saveDraft();label()};
+  if(q.song)songPicker(label);else if(q.photo)photoPicker(label);else $('#t').oninput=e=>{d.text=e.target.value;saveDraft();label()};
   label();
   if(step)$('#back').onclick=()=>{step--;stepView()};
   $('#next').onclick=async()=>{
@@ -64,8 +64,37 @@ function songPicker(label){
     },450)};
 }
 
+const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+function mix(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const ALL=mix(PICSUM.map(i=>'p:'+i)).concat(mix(THEMES.flatMap(t=>t[2].map(x=>'w:'+x))));
+function findPhotos(q){
+  // lietuviškos galūnės skiriasi, todėl lyginame žodžio pradžią
+  const stem=w=>w.length>5?w.slice(0,-2):w.length>4?w.slice(0,-1):w, ws=fold(q).split(/\s+/).filter(w=>w.length>1).map(stem);
+  if(!ws.length)return ALL;
+  const hit=[],title=[];
+  for(const [n,k,ps] of THEMES){const words=fold(n+' '+k).split(' '),ok=ws.some(w=>words.some(x=>x.startsWith(w)));
+    for(const p of ps){if(ok)hit.push('w:'+p);else{const t=fold(p.slice(5)).split(/[^a-z]+/);if(ws.some(w=>t.some(x=>x.startsWith(w))))title.push('w:'+p)}}}
+  return hit.concat(title);
+}
+function photoPicker(label){
+  const box=$('#pick'),d=draft[step];
+  if(d.song?.photo){
+    box.innerHTML=photoImg(d.song.photo,960,'shot')+`<input class="field" id="cap" maxlength="120" aria-label="Prierašas" placeholder="Prierašas (nebūtinas)" value="${esc(d.text===NOCAP?'':d.text)}"><button class="link" id="other">Pasirinkti kitą nuotrauką</button>`;
+    $('#cap').oninput=e=>{d.text=e.target.value.trim()||NOCAP;saveDraft()};
+    $('#other').onclick=()=>{d.song=null;d.text='';saveDraft();label();photoPicker(label)};return}
+  box.innerHTML=`<input class="field" id="s" type="search" maxlength="60" autocomplete="off" aria-label="Nuotraukų paieška" placeholder="${QUESTIONS[step].hint}"><div class="chips"><button aria-pressed="true">Visos</button>${THEMES.map(t=>`<button aria-pressed="false">${t[0]}</button>`).join('')}</div><p id="msg" hidden>Tokių neradau. Pabandyk kitą žodį arba temą.</p><div class="grid" id="res"></div><button class="btn line" id="more">Rodyti daugiau</button>`;
+  let list=ALL,n=0,timer;
+  const more=()=>{const part=list.slice(n,n+18);n+=18;$('#res').insertAdjacentHTML('beforeend',part.map(p=>`<button data-p="${esc(p)}" aria-label="Rinktis nuotrauką"><img loading="lazy" src="${esc(photoUrl(p,330))}" alt=""></button>`).join(''));$('#more').hidden=n>=list.length};
+  const set=(l,chip)=>{list=l;n=0;$('#res').innerHTML='';$('#msg').hidden=!!l.length;box.querySelectorAll('.chips button').forEach(b=>b.setAttribute('aria-pressed',b===chip));more()};
+  $('#more').onclick=more;
+  $('#s').oninput=e=>{clearTimeout(timer);const v=e.target.value;timer=setTimeout(()=>{if($('#s'))set(findPhotos(v),v.trim()?null:box.querySelector('.chips button'))},300)};
+  box.querySelectorAll('.chips button').forEach((b,i)=>b.onclick=()=>{$('#s').value='';set(i?THEMES[i-1][2].map(x=>'w:'+x):ALL,b)});
+  $('#res').onclick=e=>{const b=e.target.closest('button');if(!b)return;d.song={photo:b.dataset.p};d.text=NOCAP;saveDraft();label();photoPicker(label);scrollTo(0,0)};
+  more();
+}
+
 const meP=()=>st.players.find(p=>p.id===st.me);
-function answerHtml(r){return r.song?songCard(r.song,'div'):`<p class="quote">„${esc(r.text)}“</p>`}
+function answerHtml(r){return r.song?.photo?photoImg(r.song.photo,960,'shot')+(r.text===NOCAP?'':`<p class="quote">„${esc(r.text)}“</p>`):r.song?songCard(r.song,'div'):`<p class="quote">„${esc(r.text)}“</p>`}
 const center=(h,c)=>show(`<div class="center up">${h}</div>`,c);
 
 function render(){

@@ -29,7 +29,7 @@ function lobby(){
   show(`<header><span>Kieno čia metai?</span><button class="link" id="reset">Naujas žaidimas</button></header>
     <section class="lobby"><div class="qr" role="img" aria-label="QR kodas prisijungti">${q.createSvgTag({cellSize:8,margin:0,scalable:true})}</div>
     <div><h1>Skenuok ir prisijunk</h1><p class="url">${esc(url.replace(/^https?:\/\//,'').split('?')[0])}<br>Kodas <b class="big">${esc(game.code)}</b></p><div class="people" id="ppl"></div></div></section>
-    ${foot('Pradėti žaidimą',`<div><span class="seg">Atsakymų iš žmogaus: ${[1,2,3,4,5].map(n=>`<button data-n="${n}" aria-pressed="${n===per}">${n}</button>`).join('')}</span><p class="muted" id="est"></p></div>`)}`);
+    ${foot('Pradėti žaidimą',`<div><span class="seg">Atsakymų iš žmogaus: ${[1,2,3,4,5,6].map(n=>`<button data-n="${n}" aria-pressed="${n===per}">${n}</button>`).join('')}</span><p class="muted" id="est"></p></div>`)}`);
   $('#reset').onclick=reset;
   app.querySelectorAll('.seg button').forEach(b=>b.onclick=()=>{per=+b.dataset.n;app.querySelectorAll('.seg button').forEach(x=>x.setAttribute('aria-pressed',x===b));lobbyPatch()});
   $('#next').onclick=async()=>{const w=st.players.filter(p=>!p.done);
@@ -44,11 +44,11 @@ function lobbyPatch(){
   $('#next').disabled=ok<2||busy;
 }
 function guess(){
-  const r=st.round,q=QUESTIONS[r.q],s=r.song,len=r.text.length,size=s?3.4:len<40?6.4:len<100?4.6:len<180?3.5:2.8;
+  const r=st.round,q=QUESTIONS[r.q],ph=r.song?.photo,s=ph?null:r.song,len=r.text.length,size=ph?2.3:s?3.4:len<40?6.4:len<100?4.6:len<180?3.5:2.8;
   const embed=/^[A-Za-z0-9]+$/.test(s?.spotify||'');
   show(`<header><span>${q.short}</span><span>${st.cur+1} iš ${st.total}</span></header>
-    <section class="stage up">${s&&https(s.cover)?`<img class="cover" src="${https(s.cover)}" alt="">`:''}<div style="flex:1"><p class="ask">${q.text}</p><br>
-      <div class="big" style="font-size:clamp(28px,${size}vw,${size*22}px)">${s?`${esc(s.title)}<br><span class="muted" style="font-size:.6em">${esc(s.artist)}</span>`:`„${esc(r.text)}“`}</div>
+    <section class="stage up">${ph?photoImg(ph,1280,'cover photo'):''}${s&&https(s.cover)?`<img class="cover" src="${https(s.cover)}" alt="">`:''}<div style="flex:1"><p class="ask">${q.text}</p><br>
+      <div class="big" style="font-size:clamp(28px,${size}vw,${size*22}px)">${s?`${esc(s.title)}<br><span class="muted" style="font-size:.6em">${esc(s.artist)}</span>`:ph&&r.text===NOCAP?'':`„${esc(r.text)}“`}</div>${ph?`<br><a class="muted" style="color:inherit" target="_blank" rel="noopener" href="${esc(photoSrc(ph))}">Nuotraukos šaltinis</a>`:''}
       ${q.song?`${embed?`<iframe src="https://open.spotify.com/embed/track/${s.spotify}" allow="autoplay; encrypted-media" title="Spotify grotuvas"></iframe>`:''}<div class="player">${s&&!embed?'<button class="btn" id="play">▶ Leisti ištrauką</button>':''}<a class="btn line" target="_blank" rel="noopener" href="${esc(spotifyUrl(s,r.text))}">Atidaryti Spotify</a></div>`:''}</div></section>
     ${foot('Rodyti spėjimus','<div class="people" id="voted"></div>')}`,q.color);
   $('#next').onclick=()=>act('next');
@@ -70,7 +70,7 @@ function groups(hit){
   const r=st.round,m=new Map();r.votes.forEach(v=>m.set(v.guess,[...(m.get(v.guess)||[]),v.voter]));
   return [...m].sort((a,b)=>b[1].length-a[1].length).map(([g,vs],i)=>`<div class="guess up ${g===hit?'hit':''}" style="animation-delay:${hit?0:i*.25}s"><h2>${tag(by(g))}</h2><div class="people">${vs.map(x=>chip(by(x))).join('')}</div></div>`).join('')||'<p class="ask">Niekas nespėjo.</p>';
 }
-const said=()=>{const r=st.round;return `<p class="ask">„${esc(r.text)}“</p>`};
+const said=()=>{const r=st.round;return (r.song?.photo?photoImg(r.song.photo,960,'shot'):'')+(r.song?.photo&&r.text===NOCAP?'':`<p class="ask">„${esc(r.text)}“</p>`)};
 function votes(){
   const q=QUESTIONS[st.round.q];
   show(`<header><span>${q.short}</span><span>${st.cur+1} iš ${st.total}</span></header><section style="display:grid;align-content:center;gap:3vh">${said()}<h1 style="font-size:clamp(32px,4vw,80px)">Jūs manote, kad tai…</h1><div class="guesses">${groups()}</div></section>${foot('Kas autorius?')}`,q.color);
@@ -79,7 +79,7 @@ function votes(){
 function reveal(){
   const r=st.round,q=QUESTIONS[r.q],a=by(r.author),vs=r.votes.filter(v=>v.voter!==a.id),hit=vs.filter(v=>v.guess===a.id).length;
   show(`<header><span>${q.short}</span><span>${st.cur+1} iš ${st.total}</span></header>
-    <section class="split"><div>${said()}<br><h1 class="author pop">${tag(a)}</h1><br><p class="ask">${hit?`Atspėjo ${hit} iš ${vs.length}.`:vs.length?'Neatspėjo niekas!':''} Dabar papasakok istoriją!</p><div class="timer"><i></i></div></div><div class="guesses">${groups(a.id)}</div></section>${foot('Toliau')}`,q.color);
+    <section class="split ${r.song?.photo?'withphoto':''}"><div>${said()}<br><h1 class="author pop">${tag(a)}</h1><br><p class="ask">${hit?`Atspėjo ${hit} iš ${vs.length}.`:vs.length?'Neatspėjo niekas!':''} Dabar papasakok istoriją!</p><div class="timer"><i></i></div></div><div class="guesses">${groups(a.id)}</div></section>${foot('Toliau')}`,q.color);
   $('#next').onclick=()=>act('next');if(!hit&&vs.length)confetti(1500);
 }
 function board(top=99){

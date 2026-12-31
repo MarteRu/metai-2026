@@ -6,6 +6,7 @@ const HEAD={apikey:KEY,Authorization:'Bearer '+KEY,'Content-Type':'application/j
 
 const QUESTIONS=[
   {short:'Metų daina',text:'Kokia daina geriausiai apibūdina tavo 2026-uosius?',hint:'Atlikėjas arba dainos pavadinimas',color:'#c5a3ff',song:true},
+  {short:'Metų nuotrauka',text:'Kuri nuotrauka geriausiai atspindi tavo metus?',hint:'Pvz., audra, miegas, kelionė, cat',color:'#ffb13d',photo:true},
   {short:'Metų filmas',text:'Jei tavo metai būtų filmas ar serialas, koks?',hint:'Pvz., „Mission: Impossible“, nes…',color:'#ff7a5c'},
   {short:'Metų gėda',text:'Koks buvo absurdiškiausias ar gėdingiausias metų momentas?',hint:'Kuo keisčiau, tuo geriau',color:'#dcff4f'},
   {short:'Pirmas kartas',text:'Ką šiemet padarei pirmą kartą gyvenime?',hint:'Didelis ar mažas, svarbu – pirmas',color:'#ff9bd2'},
@@ -43,6 +44,18 @@ async function findSongs(q){
 }
 const spotifyUrl=(song,text)=>/^[A-Za-z0-9]+$/.test(song?.spotify||'')?'https://open.spotify.com/track/'+song.spotify
   :'https://open.spotify.com/search/'+encodeURIComponent(song?song.artist+' '+song.title:text);
+
+// Nuotrauka saugoma kaip „w:a/ab/Failas.jpg“ (Wikimedia Commons) arba „p:123“ (Picsum); adresą visada sudarome patys.
+const NOCAP='Nuotrauka';
+function photoUrl(p,w){
+  let m=/^p:(\d{1,5})$/.exec(p||'');if(m)return `https://picsum.photos/id/${m[1]}/${w}/${Math.round(w*2/3)}`;
+  m=/^w:([0-9a-f]\/[0-9a-f]{2})\/([^\/]+)$/.exec(p||'');if(!m)return '';
+  const n=encodeURIComponent(m[2]).replace(/'/g,'%27');return `https://upload.wikimedia.org/wikipedia/commons/thumb/${m[1]}/${n}/${w}px-${n}`;
+}
+const photoSrc=p=>{const m=/^w:.{4}\/(.+)$/.exec(p||'');return m?'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(m[1]):'https://picsum.photos/'};
+const photoImg=(p,w,cls)=>`<img class="${cls}" src="${esc(photoUrl(p,w))}" data-fb="${esc(photoUrl(p,330))}" alt="Pasirinkta nuotrauka">`;
+addEventListener('error',e=>{const i=e.target;if(i.tagName!=='IMG')return;const b=i.closest('.grid button');
+  if(i.dataset.fb&&i.src!==i.dataset.fb)i.src=i.dataset.fb;else if(b)b.remove()},true);
 
 function burst(n=14,depth=.16){
   let d='';const N=n*12;
