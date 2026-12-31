@@ -48,7 +48,7 @@ function guess(){
   const embed=/^[A-Za-z0-9]+$/.test(s?.spotify||'');
   show(`<header><span>${q.short}</span><span>${st.cur+1} iš ${st.total}</span></header>
     <section class="stage up">${ph?photoImg(ph,1280,'cover photo'):''}${s&&https(s.cover)?`<img class="cover" src="${https(s.cover)}" alt="">`:''}<div style="flex:1"><p class="ask">${q.text}</p><br>
-      <div class="big" style="font-size:clamp(28px,${size}vw,${size*22}px)">${s?`${esc(s.title)}<br><span class="muted" style="font-size:.6em">${esc(s.artist)}</span>`:ph&&r.text===NOCAP?'':`„${esc(r.text)}“`}</div>${ph?`<br><a class="muted" style="color:inherit" target="_blank" rel="noopener" href="${esc(photoSrc(ph))}">Nuotraukos šaltinis</a>`:''}
+      <div class="big" style="font-size:clamp(28px,${size}vw,${size*22}px)">${s?`${esc(s.title)}<br><span class="muted" style="font-size:.6em">${esc(s.artist)}</span>`:ph&&r.text===NOCAP?'':`„${esc(r.text)}“`}</div>${ph&&!ownId(ph)?`<br><a class="muted" style="color:inherit" target="_blank" rel="noopener" href="${esc(photoSrc(ph))}">Nuotraukos šaltinis</a>`:''}
       ${q.song?`${embed?`<iframe src="https://open.spotify.com/embed/track/${s.spotify}" allow="autoplay; encrypted-media" title="Spotify grotuvas"></iframe>`:''}<div class="player">${s&&!embed?'<button class="btn" id="play">▶ Leisti ištrauką</button>':''}<a class="btn line" target="_blank" rel="noopener" href="${esc(spotifyUrl(s,r.text))}">Atidaryti Spotify</a></div>`:''}</div></section>
     ${foot('Rodyti spėjimus','<div class="people" id="voted"></div>')}`,q.color);
   $('#next').onclick=()=>act('next');

@@ -64,33 +64,54 @@ function songPicker(label){
     },450)};
 }
 
-const fold=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 function mix(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
-const ALL=mix(PICSUM.map(i=>'p:'+i)).concat(mix(THEMES.flatMap(t=>t[2].map(x=>'w:'+x))));
-function findPhotos(q){
-  // lietuviškos galūnės skiriasi, todėl lyginame žodžio pradžią
-  const stem=w=>w.length>5?w.slice(0,-2):w.length>4?w.slice(0,-1):w, ws=fold(q).split(/\s+/).filter(w=>w.length>1).map(stem);
-  if(!ws.length)return ALL;
-  const hit=[],title=[];
-  for(const [n,k,ps] of THEMES){const words=fold(n+' '+k).split(' '),ok=ws.some(w=>words.some(x=>x.startsWith(w)));
-    for(const p of ps){if(ok)hit.push('w:'+p);else{const t=fold(p.slice(5)).split(/[^a-z]+/);if(ws.some(w=>t.some(x=>x.startsWith(w))))title.push('w:'+p)}}}
-  return hit.concat(title);
+const ALL=mix(PICSUM.map(i=>'p:'+i));
+// Tiesioginė paieška visame Wikimedia Commons; kai serveris užimtas, bandome dar kelis kartus
+async function searchPhotos(q,offset){
+  const u='https://commons.wikimedia.org/w/api.php?'+new URLSearchParams({action:'query',format:'json',origin:'*',generator:'search',gsrnamespace:6,gsrlimit:30,gsroffset:offset,gsrsearch:'filemime:image/jpeg '+q,prop:'imageinfo',iiprop:'url'});
+  for(let t=0;t<4;t++){
+    if(t)await new Promise(r=>setTimeout(r,1200*t));
+    try{const r=await fetch(u,{signal:AbortSignal.timeout(8000)}),d=await r.json();if(d.error)continue;
+      const list=Object.values(d.query?.pages||{}).sort((a,b)=>a.index-b.index).map(p=>/\/commons\/([0-9a-f]\/[0-9a-f]{2}\/[^\/?#]+)/.exec(p.imageinfo?.[0]?.url||'')?.[1]).filter(Boolean).map(p=>'w:'+decodeURIComponent(p));
+      return {list,next:d.continue?.gsroffset||0}}catch{}
+  }
+  throw new Error('BUSY');
+}
+async function shrink(file){
+  const url=URL.createObjectURL(file);
+  try{const i=new Image();i.src=url;await i.decode();
+    const c=document.createElement('canvas');let max=1400,out='';
+    do{const k=Math.min(1,max/Math.max(i.naturalWidth,i.naturalHeight));c.width=Math.round(i.naturalWidth*k);c.height=Math.round(i.naturalHeight*k);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(i,0,0,c.width,c.height);out=c.toDataURL('image/jpeg',.8);max*=.75}while(out.length>900000);
+    return out}finally{URL.revokeObjectURL(url)}
 }
 function photoPicker(label){
-  const box=$('#pick'),d=draft[step];
+  const box=$('#pick'),d=draft[step],mine=step;
+  const choose=p=>{d.song={photo:p};d.text=NOCAP;saveDraft();if(step===mine&&$('#pick')===box){label();photoPicker(label);scrollTo(0,0)}};
   if(d.song?.photo){
     box.innerHTML=photoImg(d.song.photo,960,'shot')+`<input class="field" id="cap" maxlength="120" aria-label="Prierašas" placeholder="Prierašas (nebūtinas)" value="${esc(d.text===NOCAP?'':d.text)}"><button class="link" id="other">Pasirinkti kitą nuotrauką</button>`;
     $('#cap').oninput=e=>{d.text=e.target.value.trim()||NOCAP;saveDraft()};
     $('#other').onclick=()=>{d.song=null;d.text='';saveDraft();label();photoPicker(label)};return}
-  box.innerHTML=`<input class="field" id="s" type="search" maxlength="60" autocomplete="off" aria-label="Nuotraukų paieška" placeholder="${QUESTIONS[step].hint}"><div class="chips"><button aria-pressed="true">Visos</button>${THEMES.map(t=>`<button aria-pressed="false">${t[0]}</button>`).join('')}</div><p id="msg" hidden>Tokių neradau. Pabandyk kitą žodį arba temą.</p><div class="grid" id="res"></div><button class="btn line" id="more">Rodyti daugiau</button>`;
-  let list=ALL,n=0,timer;
-  const more=()=>{const part=list.slice(n,n+18);n+=18;$('#res').insertAdjacentHTML('beforeend',part.map(p=>`<button data-p="${esc(p)}" aria-label="Rinktis nuotrauką"><img loading="lazy" src="${esc(photoUrl(p,330))}" alt=""></button>`).join(''));$('#more').hidden=n>=list.length};
-  const set=(l,chip)=>{list=l;n=0;$('#res').innerHTML='';$('#msg').hidden=!!l.length;box.querySelectorAll('.chips button').forEach(b=>b.setAttribute('aria-pressed',b===chip));more()};
-  $('#more').onclick=more;
-  $('#s').oninput=e=>{clearTimeout(timer);const v=e.target.value;timer=setTimeout(()=>{if($('#s'))set(findPhotos(v),v.trim()?null:box.querySelector('.chips button'))},300)};
-  box.querySelectorAll('.chips button').forEach((b,i)=>b.onclick=()=>{$('#s').value='';set(i?THEMES[i-1][2].map(x=>'w:'+x):ALL,b)});
-  $('#res').onclick=e=>{const b=e.target.closest('button');if(!b)return;d.song={photo:b.dataset.p};d.text=NOCAP;saveDraft();label();photoPicker(label);scrollTo(0,0)};
-  more();
+  box.innerHTML=`<label class="btn up-btn"><input type="file" id="file" accept="image/*">Įkelti savo nuotrauką</label><p class="or">arba ieškok internete</p>
+    <input class="field" id="s" type="search" enterkeyhint="search" maxlength="80" autocomplete="off" aria-label="Nuotraukų paieška" placeholder="${QUESTIONS[step].hint}"><p id="msg">Rašyk angliškai ir konkrečiai: burning car, sleeping cat.</p><div class="grid" id="res"></div><button class="btn line" id="more">Rodyti daugiau</button>`;
+  const msg=t=>{$('#msg').textContent=t};
+  $('#file').onchange=async e=>{
+    const f=e.target.files[0];if(!f)return;const b=box.querySelector('.up-btn');b.classList.add('busy');b.lastChild.textContent='Įkeliama…';
+    try{const data=await shrink(f),id=await rpc('upload_photo',{p_token:me.token,p_data:data});own.set(id,Promise.resolve(data));choose('u:'+id)}
+    catch(x){if(!box.isConnected)return;b.classList.remove('busy');b.lastChild.textContent='Įkelti savo nuotrauką';e.target.value='';showErr(x.message==='MANY'?'Per daug įkeltų nuotraukų.':x.message==='STARTED'?ERR.STARTED:'Nepavyko įkelti. Pabandyk kitą nuotrauką.')}};
+  let seq=0,timer,q='',next=0;
+  const add=l=>$('#res').insertAdjacentHTML('beforeend',l.map(p=>`<button data-p="${esc(p)}" aria-label="Rinktis nuotrauką"><img loading="lazy" src="${esc(photoUrl(p,330))}" alt=""></button>`).join(''));
+  const load=async()=>{
+    const my=seq;$('#more').hidden=true;
+    if(!q){add(ALL.slice(next,next+18));next+=18;$('#more').hidden=next>=ALL.length;return}
+    msg('Ieškoma…');
+    try{const r=await searchPhotos(q,next);if(my!==seq||!box.isConnected)return;
+      add(r.list);next=r.next;$('#more').hidden=!next;msg($('#res').children.length?'Paliesk nuotrauką, kad pasirinktum.':'Nieko neradau. Pabandyk kitą, geriausia anglišką, žodį.')}
+    catch{if(my===seq&&box.isConnected){msg('Paieška dabar perkrauta. Bandyk dar kartą arba įkelk savo nuotrauką.');$('#more').hidden=false}}};
+  $('#more').onclick=load;
+  $('#s').oninput=e=>{clearTimeout(timer);const v=e.target.value.trim();timer=setTimeout(()=>{if(!box.isConnected||v===q||v.length===1||v.length===2)return;q=v;seq++;next=0;$('#res').innerHTML='';if(!q)msg('Rašyk angliškai ir konkrečiai: burning car, sleeping cat.');load()},600)};
+  $('#res').onclick=e=>{const b=e.target.closest('button');if(b)choose(b.dataset.p)};
+  load();
 }
 
 const meP=()=>st.players.find(p=>p.id===st.me);
