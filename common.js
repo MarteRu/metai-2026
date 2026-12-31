@@ -8,7 +8,7 @@ const QUESTIONS=[
   {short:'Metų daina',text:'Kokia daina geriausiai apibūdina tavo 2026-uosius?',hint:'Atlikėjas arba dainos pavadinimas',color:'#c5a3ff',song:true},
   {short:'Metų filmas',text:'Jei tavo metai būtų filmas ar serialas, koks?',hint:'Pvz., „Mission: Impossible“, nes…',color:'#ff7a5c'},
   {short:'Metų gėda',text:'Koks buvo absurdiškiausias ar gėdingiausias metų momentas?',hint:'Kuo keisčiau, tuo geriau',color:'#dcff4f'},
-  {short:'Metų pirkinys',text:'Koks buvo geriausias arba kvailiausias metų pirkinys?',hint:'Pinigai išleisti, istorija liko',color:'#ff9bd2'},
+  {short:'Pirmas kartas',text:'Ką šiemet padarei pirmą kartą gyvenime?',hint:'Didelis ar mažas, svarbu – pirmas',color:'#ff9bd2'},
   {short:'2027-ųjų pažadas',text:'Ką 2027-aisiais padarysi, nors niekas tuo netiki?',hint:'Užrašyta – vadinasi, pažadėta',color:'#6fd6ff'}
 ];
 const EMOJI=['🥂','🪩','🦊','🐙','🦄','🐸','🦖','🐝','🦩','🐼','🦉','🐳','🍕','🌶️','🥑','🍩','👽','🤖','👑','🔥'];
